@@ -59,7 +59,6 @@ SITE_TAGLINE = os.environ.get(
 ALLOWED_EXT = {"png", "jpg", "jpeg", "gif", "webp"}
 
 DEFAULT_CATEGORIES = [
-    "Письменные принадлежности",
     "Тетради и блокноты",
     "Рюкзаки и сумки",
     "Для творчества",
@@ -800,7 +799,7 @@ def admin_payment_delete(pid):
 def admin_seed_demo():
     """Добавить демо-товары с фото (если их ещё нет по имени)."""
     demo = [
-        ("Гелевые ручки 12 шт", "Письменные принадлежности", 180,
+        ("Гелевые ручки 12 шт", "Ручки и маркеры", 180,
          "Яркий набор гелевых ручек для школы и заметок.", "pens.jpg"),
         ("Скетчбук А5 на пружине", "Тетради и блокноты", 250,
          "Плотная бумага, удобен для набросков.", "notebook.jpg"),
@@ -869,7 +868,7 @@ with app.app_context():
         # демо-товары с фото (один раз, если каталог пуст)
         if Product.query.count() == 0:
             demo = [
-                ("Гелевые ручки 12 шт", "Письменные принадлежности", 180,
+                ("Гелевые ручки 12 шт", "Ручки и маркеры", 180,
                  "Яркий набор гелевых ручек для школы и заметок. Пишут мягко, не мажутся.",
                  "pens.jpg"),
                 ("Скетчбук А5 на пружине", "Тетради и блокноты", 250,
@@ -946,6 +945,23 @@ with app.app_context():
         if catalog_added or catalog_updated:
             db.session.commit()
             print(f"catalog synced: added={catalog_added}, updated={catalog_updated}")
+        # Retire the legacy catch-all writing category after migrating its products.
+        legacy_writing = Category.query.filter_by(name="Письменные принадлежности").first()
+        if legacy_writing:
+            for legacy_product in list(legacy_writing.products):
+                product_name = (legacy_product.name or "").casefold()
+                if any(word in product_name for word in ("точил", "ластик", "карандаш", "грифел")):
+                    target_name = "Карандаши и грифели"
+                elif any(word in product_name for word in ("ручк", "гель", "маркер")):
+                    target_name = "Ручки и маркеры"
+                else:
+                    target_name = "Офисные товары"
+                target_category = Category.query.filter_by(name=target_name).first()
+                if target_category:
+                    legacy_product.category_id = target_category.id
+            db.session.delete(legacy_writing)
+            db.session.commit()
+            print("legacy category removed: Письменные принадлежности")
     except Exception as e:
         print("init", e)
 
