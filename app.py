@@ -61,14 +61,22 @@ ALLOWED_EXT = {"png", "jpg", "jpeg", "gif", "webp"}
 
 DEFAULT_CATEGORIES = [
     "Канцелярия и офис",
-    "Бумага и книги",
     "Творчество",
     "Обучение и развитие",
     "Подарки и аксессуары",
     "Карандаши",
     "Ручки",
     "Для рисования",
+    "Тетради",
+    "Блокноты и ежедневники",
+    "Учебники и пособия",
+    "Альбомы и раскраски",
+    "Бумага и картон",
+    "Бланки и журналы",
+    "Туалетная бумага и салфетки",
 ]
+
+
 class Category(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), unique=True, nullable=False)
@@ -935,7 +943,7 @@ with app.app_context():
         if catalog_added or catalog_updated:
             db.session.commit()
             print(f"catalog synced: added={catalog_added}, updated={catalog_updated}")
-        # Consolidate legacy and manually-created categories into the eight supported groups.
+        # Consolidate legacy and manually-created categories into the supported catalog groups.
         allowed_categories = set(DEFAULT_CATEGORIES)
         category_lookup = {c.name: c for c in Category.query.all()}
         for obsolete_category in list(Category.query.all()):
@@ -943,7 +951,25 @@ with app.app_context():
                 continue
             for legacy_product in list(obsolete_category.products):
                 name = (legacy_product.name or "").casefold()
-                if (re.search(r"\bруч(?:ка|ки|ек|кой|ками|ку|ке)\b", name)
+                if any(word in name for word in ("салфет", "туалетн бума", "бумажные полотен")):
+                    target_name = "Туалетная бумага и салфетки"
+                elif any(word in name for word in ("рабочая тетрад", "тетрад", "прописи")) and "рюкзак" not in name:
+                    target_name = "Тетради"
+                elif any(word in name for word in ("блокнот", "ежедневник")):
+                    target_name = "Блокноты и ежедневники"
+                elif any(word in name for word in ("учебник", "буквар", "пособие по", "книга для чтения", "правила по русскому", "правила по математике")):
+                    target_name = "Учебники и пособия"
+                elif any(word in name for word in ("альбом", "раскраск")):
+                    target_name = "Альбомы и раскраски"
+                elif any(word in name for word in ("бланк", "журнал", "книга регистрации", "домовая книга", "кассовая книга", "книга по заработной плате", "канцелярская книга", "блок для товарных чеков", "личный листок")):
+                    target_name = "Бланки и журналы"
+                elif "бумага" in name or "картон" in name:
+                    target_name = "Бумага и картон"
+                elif "читательский дневник" in name:
+                    target_name = "Блокноты и ежедневники"
+                elif "папка для черчения" in name:
+                    target_name = "Для рисования"
+                elif (re.search(r"\bруч(?:ка|ки|ек|кой|ками|ку|ке)\b", name)
                         and not any(word in name for word in ("папка", "портфель", "блокнот", "доска", "ножниц"))) or "стержни для ручки" in name:
                     target_name = "Ручки"
                 elif (("карандаш" in name and "клей" not in name and "циркул" not in name)
@@ -953,8 +979,6 @@ with app.app_context():
                     target_name = "Для рисования"
                 elif any(word in name for word in ("бутылка для воды", "копилка", "сувенир", "декоративн", "панно", "подвеска", "наушник", "магнитная настольная игра")):
                     target_name = "Подарки и аксессуары"
-                elif any(word in name for word in ("учебник", "буквар", "пособие по", "книга для чтения", "тетрадь", "блокнот", "ежедневник", "альбом для рисования", "раскраск")):
-                    target_name = "Бумага и книги"
                 elif any(word in name for word in ("пазл", "счётные материалы", "счетные материалы", "карточки для обучения", "плакат", "графических навыков", "счёты")):
                     target_name = "Обучение и развитие"
                 elif any(word in name for word in ("пластилин", "краски", "кисти", "ножниц", "клей", "скотч", "мел,")):
